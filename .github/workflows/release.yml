@@ -30,8 +30,14 @@ jobs:
           if [ "$VERSION" != "$PKG" ]; then echo "::error::版本不一致"; exit 1; fi
           if echo "$VERSION" | grep -q -- "-"; then echo "::error::预发布版本不得走公开发布"; exit 1; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - name: 发布 npm
-        run: npm publish --access public
+      - name: 发布 npm（已发布则跳过）
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          if npm view "@moruteaven/matcha-build-plugin-ztools@$VERSION" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "::notice::npm 版本 $VERSION 已存在，跳过发布"
+          else
+            npm publish --access public
+          fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: 核验 npm 已发布
