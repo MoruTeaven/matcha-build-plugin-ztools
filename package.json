@@ -23,7 +23,7 @@
     "@moruteaven/matcha-build": "^1.0.0"
   },
   "devDependencies": {
-    "@moruteaven/matcha-build": "workspace:*"
+    "@moruteaven/matcha-build": "^1.0.1"
   },
   "repository": {
     "type": "git",
