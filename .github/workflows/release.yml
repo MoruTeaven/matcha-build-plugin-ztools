@@ -1,0 +1,46 @@
+name: Release
+
+# 正式版发布：tag v<x.y.z> 触发，npm 发布与 GitHub Release 同版同步（各仓库独立流水线）。
+# 前置：仓库 Secrets 配 NPM_TOKEN（npmjs.org 发布凭证）。-dev 版本不触发本流程。
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: 校验正式版号
+        id: ver
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          echo "触发版本: $VERSION / package.json: $PKG"
+          if [ "$VERSION" != "$PKG" ]; then echo "::error::版本不一致"; exit 1; fi
+          if echo "$VERSION" | grep -q -- "-"; then echo "::error::预发布版本不得走公开发布"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: 发布 npm
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: 核验 npm 已发布
+        run: |
+          node -e "fetch('https://registry.npmjs.org/' + encodeURIComponent('@moruteaven/matcha-build-plugin-ztools'), {headers:{Accept:'application/json'}}).then(r=>r.json()).then(d=>{if(!d.versions||!('${{ steps.ver.outputs.version }}' in d.versions)) process.exit(1)}).catch(()=>process.exit(1))"
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: @moruteaven/matcha-build-plugin-ztools v${{ steps.ver.outputs.version }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
